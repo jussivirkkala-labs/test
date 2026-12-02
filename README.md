@@ -12,6 +12,10 @@ Fintrafficin VT3-kamerat ja LAM-mittaukset selaimessa. Kamerakuvat noin 10 min, 
 
 Avaa yllä oleva GitHub Pages -linkki. Sovelluksen `index.html` sijaitsee tämän haaran juuressa. GitHub Pagesin julkaisuasetuksissa käytetään `main`-haaran juurta (/) julkaisun lähteenä, jos sovellus halutaan julkaista suoraan main-haarasta. Paikallisesti sovelluksen voi avata HTTP-palvelimella.
 
+## LAM-mittausloki
+
+LAM-taulukko näyttää jokaisen aseman viiden minuutin liukuvan keskinopeuden (km/h) ja tuntimääräksi muunnetun liikennemäärän (ajon./h) pohjoiseen ja etelään. Sivu tallentaa onnistuneet mittaushavainnot automaattisesti noin minuutin välein erilliseen paikalliseen IndexedDB-tietokantaan, enintään yhden rivin asemalta havaintominuuttia kohti. Havainto- ja lähdeaikaleimat ovat UTC-ISO-muotoisia; puuttuvat arvot ovat tyhjiä, nollat säilyvät numeroina. Excel (.xlsx) -painike vie koko säilyneen mittaushistorian SheetJS 0.20.3 -kirjastolla. Valinnainen automaattivienti lataa uuden kumulatiivisen tiedoston 10 minuutin välein, kun sivu on näkyvissä. Se ei kirjoita aiemmin ladattuun tiedostoon. Selaimen ajastinten rajoitukset voivat hidastaa keruuta taustalla; suljettuna sivu ei kerää tietoja. Kamerahavaintojen CSV-loki on erillinen.
+
 ## Rajoitukset
 
 Kamera- ja LAM-asemat valitaan VT3:n tieosoitteen ja sijainnin perusteella Helsinki–Riihimäki-väliltä. Kameran pohjois- ja eteläsuunnan esiasennot näytetään erikseen, kun ne ovat saatavilla. Jos suunnat puuttuvat, näytetään saatavilla olevat esiasennot niiden omilla nimillä; kuvaussuuntaa ei arvata. LAM-listaa ei rajata kiinteään asemamäärään. Tunnistus edellyttää kuvan CORS-oikeuksia, CDN-yhteyttä ja selaimen ML-tukea. LAM-asemien mittauskentät vaihtelevat; puuttuva mittaus ilmoitetaan, eikä nopeuksia arvata. Käyttöliittymä ei ole vielä testattu todellisella Pages-julkaisulla. Ei turvallisuuskriittiseen käyttöön.
