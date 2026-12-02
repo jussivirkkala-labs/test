@@ -14,6 +14,6 @@ Avaa yllä oleva GitHub Pages -linkki. Sovelluksen `index.html` sijaitsee tämä
 
 ## Rajoitukset
 
-Kamerat valitaan Fintrafficin metatiedoista nimiosumalla ja ensimmäisestä keruussa olevasta esiasennosta. Suuntaa ei vielä varmisteta. Jos nimi ei sisällä paikkakuntaa, kamera jää pois. Tunnistus edellyttää kuvan CORS-oikeuksia, CDN-yhteyttä ja selaimen ML-tukea. LAM-asemien mittauskentät vaihtelevat; puuttuva mittaus ilmoitetaan, eikä nopeuksia arvata. Käyttöliittymä ei ole vielä testattu todellisella Pages-julkaisulla. Ei turvallisuuskriittiseen käyttöön.
+Kamera- ja LAM-asemat valitaan VT3:n tieosoitteen ja sijainnin perusteella Helsinki–Riihimäki-väliltä. Kameran pohjois- ja eteläsuunnan esiasennot näytetään erikseen, kun ne ovat saatavilla. Jos suunnat puuttuvat, näytetään saatavilla olevat esiasennot niiden omilla nimillä; kuvaussuuntaa ei arvata. LAM-listaa ei rajata kiinteään asemamäärään. Tunnistus edellyttää kuvan CORS-oikeuksia, CDN-yhteyttä ja selaimen ML-tukea. LAM-asemien mittauskentät vaihtelevat; puuttuva mittaus ilmoitetaan, eikä nopeuksia arvata. Käyttöliittymä ei ole vielä testattu todellisella Pages-julkaisulla. Ei turvallisuuskriittiseen käyttöön.
 
 Data © Fintraffic / Digitraffic, CC BY 4.0. https://www.digitraffic.fi/tieliikenne/
