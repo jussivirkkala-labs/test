@@ -60,24 +60,108 @@ const scores=found.map(o=>o.score);
 record({havaittu_aika_iso:new Date().toISOString(),kamera:camera,esiasento:preset,kuvan_aikaleima_iso:imageTime,henkiloautot:counts.car,kuorma_autot:counts.truck,bussit:counts.bus,moottoripyorat:counts.motorcycle,yhteensa:found.length,luottamus_keskiarvo:scores.length?(scores.reduce((x,y)=>x+y,0)/scores.length).toFixed(3):"",luottamus_minimi:scores.length?Math.min(...scores).toFixed(3):"",luottamus_maksimi:scores.length?Math.max(...scores).toFixed(3):"",kuva_url:url});
 }}catch(e){result.textContent="Tunnistus ei onnistunut: "+e.message}};img.onerror=()=>{result.textContent="Kuvan lataus epäonnistui (verkko/CORS). Avaa alkuperäinen kuva linkistä."};img.src=url+(url.includes("?")?"&":"?")+"t="+Math.floor(Date.now()/600000)}
 async function loadCameras(){const j=await api("/weathercam/v1/stations");const features=j.features||[];stations=features.filter(s=>onRoute(s)&&getPresets(s).length).sort(northFirst);render();return stations.length}
-function formatTmsSpeeds(values,station){
-  const p=station?.properties||{};
-  const isVt3=Number(p.roadAddress?.roadNumber)===3 || /^vt3(?:_|\b)/i.test(p.name||"");
-  function measurement(name,unit){
-    const sensor=values.find(v=>v.name===name);
-    const raw=sensor?.value??sensor?.sensorValue;
-    const n=typeof raw==="number"?raw:typeof raw==="string"&&raw.trim()!==""?Number(raw):NaN;
-    return Number.isFinite(n)&&n>=0?n.toLocaleString("fi-FI",{maximumFractionDigits:1})+" "+unit:"ei mittaustietoa";
-  }
-  return [1,2].map(direction=>{
-    const label=isVt3?(direction===1?"Pohjoiseen":"Etelään"):"Suunta "+direction;
-    const speed=measurement("KESKINOPEUS_5MIN_LIUKUVA_SUUNTA"+direction,"km/h");
-    const flow=measurement("OHITUKSET_5MIN_LIUKUVA_SUUNTA"+direction,"ajon./h");
-    return label+": keskinopeus "+speed+", liikennemäärä "+flow+" (5 min perusteella)";
-  }).join(" · ");
+// LAM history is independent of camera observations.
+const lamMemory=new Map();
+const lamDbReady=new Promise(resolve=>{
+ if(!("indexedDB" in window)){resolve(null);return}
+ const r=indexedDB.open("traffic-monitor-lam",1);
+ r.onupgradeneeded=()=>{r.result.createObjectStore("measurements",{keyPath:"key"})};
+ r.onsuccess=()=>resolve(r.result);r.onerror=()=>resolve(null);r.onblocked=()=>resolve(null);
+});
+const lamHeaders=["Havaintoaika ISO (UTC)","Mittausaika ISO (UTC)","Aseman ID","Aseman nimi","Pohjoiseen keskinopeus (km/h)","Pohjoiseen liikennemäärä (ajon./h)","Etelään keskinopeus (km/h)","Etelään liikennemäärä (ajon./h)"];
+function isoTime(value){
+ if(typeof value!=="string"||!value)return "";
+ const date=new Date(value);return Number.isFinite(date.getTime())?date.toISOString():"";
 }
-async function loadTms(){try{const j=await api("/tms/v1/stations");const selected=(j.features||[]).filter(onRoute).sort(northFirst);if(!selected.length){$("tms").textContent="VT3:n LAM-asemia ei löytynyt valitulta tieosuudelta. Mittausdata saatavilla Digitrafficista.";return}const data=await Promise.allSettled(selected.map(s=>api("/tms/v1/stations/"+(s.properties?.id||s.id)+"/data")));$("tms").replaceChildren();selected.forEach((s,i)=>{const line=document.createElement("p");const d=data[i].status==="fulfilled"?data[i].value:null;const values=d?.sensorValues||d?.properties?.sensorValues||[];line.textContent=(s.properties?.name||s.id)+": "+(d?formatTmsSpeeds(values,s):"Mittausdataa ei saatu: "+(data[i].reason?.message||"verkkovirhe"));$("tms").append(line)})}catch(e){$("tms").textContent="LAM-tietoja ei saatu: "+e.message}}
+function lamRow(s,d,observed){
+ const values=d?.sensorValues||d?.properties?.sensorValues||[];
+ const times=[];
+ function measurement(name){
+  const sensor=values.find(v=>v.name===name);
+  const raw=sensor?.value??sensor?.sensorValue;
+  const n=typeof raw==="number"?raw:typeof raw==="string"&&raw.trim()!==""?Number(raw):NaN;
+  if(!Number.isFinite(n)||n<0)return null;
+  const t=isoTime(sensor?.measuredTime||sensor?.timestamp);
+  if(t)times.push(t);return n;
+ }
+ const metrics=[1,2].flatMap(direction=>[measurement("KESKINOPEUS_5MIN_LIUKUVA_SUUNTA"+direction),measurement("OHITUKSET_5MIN_LIUKUVA_SUUNTA"+direction)]);
+ const id=String(s.properties?.id??s.id??"");
+ const name=String(s.properties?.name||s.properties?.names?.fi||id);
+ const measured=times.sort().at(-1)||isoTime(d?.dataUpdatedTime||d?.measuredTime);
+ // One sample per station and UTC observation minute; the source timestamp is kept separately.
+ const key=id+"|"+observed.slice(0,16);
+ return {key,observed,measured,id,name,metrics};
+}
+function lamArray(row){return [row.observed,row.measured,row.id,row.name,...row.metrics]}
+function lamFormat(n){return n===null?"—":n.toLocaleString("fi-FI",{maximumFractionDigits:1})}
+function lamStatus(message){$("lamLogStatus").textContent=message}
+async function lamSave(rows){
+ const valid=rows.filter(r=>r.metrics.some(v=>v!==null));
+ for(const r of valid)lamMemory.set(r.key,r);
+ const db=await lamDbReady;
+ if(!db){lamStatus(lamMemory.size+" mittausriviä (vain tämän sivun muistissa)");return}
+ try{
+  await new Promise((resolve,reject)=>{
+   const tx=db.transaction("measurements","readwrite");
+   tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+   const store=tx.objectStore("measurements");for(const r of valid)store.put(r);
+  });
+  for(const r of valid)lamMemory.delete(r.key);
+  const count=await new Promise((resolve,reject)=>{const r=db.transaction("measurements","readonly").objectStore("measurements").count();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+  lamStatus(count+" tallennettua mittausriviä");
+ }catch(e){lamStatus("Pysyvä tallennus epäonnistui; "+lamMemory.size+" riviä sivun muistissa")}
+}
+async function lamRead(){
+ const db=await lamDbReady;
+ const rows=new Map();
+ if(db){
+  const stored=await new Promise((resolve,reject)=>{const r=db.transaction("measurements","readonly").objectStore("measurements").getAll();r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+  for(const r of stored)rows.set(r.key,r);
+ }
+ for(const r of lamMemory.values())rows.set(r.key,r);
+ return [...rows.values()].sort((a,b)=>a.observed.localeCompare(b.observed)||a.name.localeCompare(b.name,"fi"));
+}
+function lamWorkbook(rows,xlsx){
+ const wb=xlsx.utils.book_new(),ws=xlsx.utils.aoa_to_sheet([lamHeaders,...rows.map(lamArray)]);
+ ws["!cols"]=[{wch:27},{wch:27},{wch:14},{wch:35},{wch:26},{wch:30},{wch:26},{wch:30}];
+ if(ws["!ref"])ws["!autofilter"]={ref:ws["!ref"]};
+ xlsx.utils.book_append_sheet(wb,ws,"LAM-mittaukset");
+ return wb;
+}
+async function lamDownload(){
+ try{
+  const rows=await lamRead();if(!rows.length){$("lamExportStatus").textContent="Ei tallennettuja mittauksia.";return}
+  if(!window.XLSX)throw Error("Excel-kirjastoa ei saatu ladattua");
+  const wb=lamWorkbook(rows,window.XLSX);
+  window.XLSX.writeFile(wb,"VT3-LAM-"+new Date().toISOString().replaceAll(":","-")+".xlsx",{compression:true});
+  $("lamExportStatus").textContent="Excel-vienti käynnistetty: "+rows.length+" riviä.";
+ }catch(e){$("lamExportStatus").textContent="Excel-vienti epäonnistui: "+e.message}
+}
+function renderLamTable(rows){
+ const body=$("lamRows");body.replaceChildren();
+ for(const row of rows){
+  const tr=document.createElement("tr");
+  const cells=[row.name,...row.metrics.map(lamFormat)];
+  cells.forEach((value,i)=>{const td=document.createElement(i===0?"th":"td");if(i===0)td.scope="row";td.textContent=value;tr.append(td)});
+  body.append(tr);
+ }
+}
+async function loadTms(){
+ try{
+  const j=await api("/tms/v1/stations");
+  const selected=(j.features||[]).filter(onRoute).sort(northFirst);
+  if(!selected.length){renderLamTable([]);$("tmsStatus").textContent="VT3:n LAM-asemia ei löytynyt valitulta tieosuudelta.";return}
+  const data=await Promise.allSettled(selected.map(s=>api("/tms/v1/stations/"+(s.properties?.id??s.id)+"/data")));
+  const observed=new Date().toISOString();
+  const rows=selected.map((s,i)=>lamRow(s,data[i].status==="fulfilled"?data[i].value:null,observed));
+  renderLamTable(rows);
+  const failures=data.filter(d=>d.status==="rejected").length;
+  $("tmsStatus").textContent=selected.length+" LAM-asemaa · haettu "+new Date(observed).toLocaleString("fi-FI")+(failures?" · "+failures+" aseman haku epäonnistui":"");
+  await lamSave(rows);
+ }catch(e){$("tmsStatus").textContent="LAM-tietoja ei saatu: "+e.message+" (mahdolliset taulukossa olevat luvut ovat aiemmalta hakukerralta)"}
+}
 async function refresh(){if(loading)return;loading=true;$("refresh").disabled=true;$("status").textContent="Päivitetään…";try{const n=await loadCameras();$("status").textContent=n+" kamera-asemaa · "+stations.reduce((sum,s)=>sum+displayPresets(s).length,0)+" kuvaa · tarkistettu "+new Date().toLocaleTimeString("fi-FI")}catch(e){$("status").textContent="Kameraluetteloa ei saatu: "+e.message+"; selaimen CORS-rajoitus tai verkkovirhe."}await loadTms();loading=false;$("refresh").disabled=false}
+$("lamDownload").addEventListener("click",lamDownload);setInterval(()=>{if($("lamAutoDownload").checked&&document.visibilityState==="visible")lamDownload()},600000);
 $("download").addEventListener("click",csvDownload);$("clear").addEventListener("click",clearObservations);$("refresh").addEventListener("click",refresh);$("area").addEventListener("change",render);$("detect").addEventListener("change",render);restoreObservations().then(refresh);setInterval(refresh,60000);setInterval(()=>{if($("autoDownload").checked&&observations.length&&document.visibilityState==="visible")csvDownload()},600000);
 
 // PWA: asennuskehotus ja sovelluksen staattisen kuoren offline-välimuisti.
