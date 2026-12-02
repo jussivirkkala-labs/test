@@ -2,7 +2,7 @@
 
 **Tekijä:** Sovelluskoodi on tuotettu ChatGPT-tekoälyllä käyttäjän ohjeiden perusteella.
 
-**Tämän version päivitys:** OpenAI ChatGPT (GPT-6.2), 2026-12-02.
+**Tämän version päivitys:** OpenAI ChatGPT (GPT-6.2), 2026-12-02 (v5).
 
 **[Avaa Traffic Monitor selaimessa (GitHub Pages)](https://jussivirkkala-labs.github.io/test/)**
 
@@ -14,7 +14,7 @@ Avaa yllä oleva GitHub Pages -linkki. Sovelluksen `index.html` sijaitsee tämä
 
 ## LAM-mittausloki
 
-LAM-taulukko näyttää jokaisen aseman viiden minuutin liukuvan keskinopeuden (km/h) ja tuntimääräksi muunnetun liikennemäärän (ajon./h) pohjoiseen ja etelään. LAM-haku toimii kamerahausta riippumatta ja voidaan päivittää erillisellä painikkeella. Verkkopyynnöillä on 15 sekunnin aikakatkaisu. Taulukko näyttää haun ajan ja uusimman saatavilla olevan mittausajan, sekä varoituksen yli 3 minuuttia vanhasta lähdedatasta. Sivu tallentaa onnistuneet mittaushavainnot automaattisesti noin minuutin välein erilliseen paikalliseen IndexedDB-tietokantaan, enintään yhden rivin asemalta havaintominuuttia kohti. Havainto- ja lähdeaikaleimat ovat UTC-ISO-muotoisia; puuttuvat arvot ovat tyhjiä, nollat säilyvät numeroina. Excel (.xlsx) -painike vie koko säilyneen mittaushistorian SheetJS 0.20.3 -kirjastolla. Valinnainen automaattivienti lataa uuden kumulatiivisen tiedoston 10 minuutin välein, kun sivu on näkyvissä. Se ei kirjoita aiemmin ladattuun tiedostoon. Selaimen ajastinten rajoitukset voivat hidastaa keruuta taustalla; suljettuna sivu ei kerää tietoja. Kamerahavaintojen CSV-loki on erillinen.
+LAM-taulukko näyttää jokaisen aseman viiden minuutin liukuvan keskinopeuden (km/h) ja tuntimääräksi muunnetun liikennemäärän (ajon./h) pohjoiseen ja etelään. LAM-haku toimii kamerahausta riippumatta ja voidaan päivittää erillisellä painikkeella. Verkkopyynnöillä on 15 sekunnin aikakatkaisu. Taulukko näyttää haun ajan ja uusimman saatavilla olevan mittausajan, sekä varoituksen yli 3 minuuttia vanhasta lähdedatasta. Sivu tallentaa onnistuneet mittaushavainnot automaattisesti noin minuutin välein erilliseen paikalliseen IndexedDB-tietokantaan, enintään yhden rivin asemalta havaintominuuttia kohti. Havainto- ja lähdeaikaleimat ovat UTC-ISO-muotoisia; puuttuvat arvot ovat tyhjiä, nollat säilyvät numeroina. Excel (.xlsx) -painike vie koko säilyneen mittaushistorian SheetJS 0.20.3 -kirjastolla. Valinnainen automaattivienti lataa uuden kumulatiivisen tiedoston tunnin välein, kun sivu on näkyvissä. Se ei kirjoita aiemmin ladattuun tiedostoon. Selaimen ajastinten rajoitukset voivat hidastaa keruuta taustalla; suljettuna sivu ei kerää tietoja. Kamerahavainnot voi viedä erikseen CSV- tai Excel-tiedostoon. Automaattinen kamerahavaintojen Excel-vienti toimii valinnaisesti tunnin välein. Tiedostonimet alkavat traffic-monitor- ja UTC-aikaleimalla, ja loppuosassa on kamerat tai lam. Kamera- ja LAM-asemien nimet avaavat Google Mapsin uuteen välilehteen Fintrafficin koordinaattien perusteella, kun koordinaatit ovat saatavilla.
 
 ## Rajoitukset
 
