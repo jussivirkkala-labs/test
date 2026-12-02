@@ -1,10 +1,12 @@
 # Traffic Monitor (kokeilu)
 
+**[Avaa Traffic Monitor selaimessa (GitHub Pages)](https://jussivirkkala-labs.github.io/test/)**
+
 Fintrafficin VT3-kamerat ja LAM-mittaukset selaimessa. Kamerakuvat noin 10 min, LAM noin 1 min. JavaScript/TensorFlow.js COCO-SSD -tunnistus on vapaaehtoinen; ajoneuvojen lukumäärä on yhden kuvan havainto, ei liikennevirta eikä nopeus.
 
 ## Käyttö
 
-Avaa `traffic-monitor/index.html` HTTP-palvelimella tai julkaise GitHub Pagesissa. Koska tämä on alun perin Bluetooth-test-repon haara, sovellus on omassa `traffic-monitor/`-kansiossa eikä korvaa alkuperäistä etusivua. Pagesin julkaisuhaara ja hakemisto on asetettava GitHubin asetuksissa; jos Pages käyttää branchin juurta, osoite on `/bluetooth-test/traffic-monitor/`.
+Avaa yllä oleva GitHub Pages -linkki. Sovelluksen `index.html` sijaitsee tämän haaran juuressa. GitHub Pagesin julkaisuasetuksissa käytetään `main`-haaran juurta (/) julkaisun lähteenä, jos sovellus halutaan julkaista suoraan main-haarasta. Paikallisesti sovelluksen voi avata HTTP-palvelimella.
 
 ## Rajoitukset
 
