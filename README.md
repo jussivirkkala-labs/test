@@ -1,5 +1,9 @@
 # Traffic Monitor (kokeilu)
 
+**Tekijä:** Sovelluskoodi on tuotettu ChatGPT-tekoälyllä käyttäjän ohjeiden perusteella.
+
+**Tämän version päivitys:** OpenAI ChatGPT (GPT-6.2), 2026-12-02.
+
 **[Avaa Traffic Monitor selaimessa (GitHub Pages)](https://jussivirkkala-labs.github.io/test/)**
 
 Fintrafficin VT3-kamerat ja LAM-mittaukset selaimessa. Kamerakuvat noin 10 min, LAM noin 1 min. JavaScript/TensorFlow.js COCO-SSD -tunnistus on vapaaehtoinen; ajoneuvojen lukumäärä on yhden kuvan havainto, ei liikennevirta eikä nopeus.
