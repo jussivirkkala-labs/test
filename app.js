@@ -27,6 +27,15 @@ function onRoute(s){
  if(p.municipality&& !AREAS.some(a=>a.toLowerCase()===String(p.municipality).toLowerCase()))return false;
  return !!matchArea(s)||(!p.municipality&&Number.isFinite(lat)&&lat>=60.15&&lat<=60.78);
 }
+function stationMapUrl(s){
+ const c=s?.geometry?.coordinates;
+ if(!Array.isArray(c)||c.length<2||!Number.isFinite(c[0])||!Number.isFinite(c[1])||Math.abs(c[0])>180||Math.abs(c[1])>90)return "";
+ return "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(c[1]+","+c[0]);
+}
+function stationLabel(node,name,url){
+ if(!url){node.textContent=name;return}
+ const a=document.createElement("a");a.textContent=name;a.href=url;a.target="_blank";a.rel="noopener noreferrer";a.title="Avaa aseman sijainti Google Mapsissa";node.append(a);
+}
 function northFirst(a,b){
  const pa=a.properties?.roadAddress||{},pb=b.properties?.roadAddress||{};
  if(Number.isFinite(pa.roadSection)&&Number.isFinite(pb.roadSection))return pb.roadSection-pa.roadSection||(pb.distanceFromRoadSectionStart||0)-(pa.distanceFromRoadSectionStart||0);
@@ -53,11 +62,35 @@ function displayPresets(s){
 }
 function imgUrl(p){const u=p.imageUrl||p.imageUrlBase||("https://weathercam.digitraffic.fi/"+p.id+".jpg");return u.startsWith("https://")?u:null}
 function getPresets(s){return (s.properties?.presets||[]).filter(p=>p.inCollection!==false&&p.id)}
-async function csvDownload(){await restoreObservations();if(!observations.length)return;const cols=["havaittu_aika_iso","kamera","esiasento","kuvan_aikaleima_iso","henkiloautot","kuorma_autot","bussit","moottoripyorat","yhteensa","luottamus_keskiarvo","luottamus_minimi","luottamus_maksimi","kuva_url"];const q=x=>'"'+String(x??"").replaceAll('"','""')+'"';const rows=[cols.join(";"),...observations.map(o=>cols.map(k=>q(o[k])).join(";"))];const blob=new Blob(["\ufeff"+rows.join("\r\n")],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download="traffic-monitor-"+new Date().toISOString().replaceAll(":","-")+".csv";link.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+const cameraHeaders=["havaittu_aika_iso","kamera","esiasento","kuvan_aikaleima_iso","henkiloautot","kuorma_autot","bussit","moottoripyorat","yhteensa","luottamus_keskiarvo","luottamus_minimi","luottamus_maksimi","kuva_url"];
+const AUTO_EXPORT_MS=3600000;
+function exportName(kind,ext,date=new Date()){return "traffic-monitor-"+date.toISOString().replaceAll(":","-")+"-"+kind+"."+ext}
+function cameraWorkbook(rows,xlsx){
+ const numeric=new Set(cameraHeaders.slice(4,12));
+ const cells=rows.map(o=>cameraHeaders.map(k=>{
+  const v=o[k];if(v==null||v==="")return null;
+  if(numeric.has(k)){const n=Number(v);return Number.isFinite(n)?n:null}
+  return String(v);
+ }));
+ const wb=xlsx.utils.book_new(),ws=xlsx.utils.aoa_to_sheet([cameraHeaders,...cells]);
+ ws["!cols"]=[{wch:27},{wch:32},{wch:18},{wch:27},...Array.from({length:8},()=>({wch:24})),{wch:65}];
+ if(ws["!ref"])ws["!autofilter"]={ref:ws["!ref"]};
+ xlsx.utils.book_append_sheet(wb,ws,"Kamerahavainnot");return wb;
+}
+async function cameraDownload(){
+ try{
+  await restoreObservations();if(!observations.length){$("cameraExportStatus").textContent="Ei tallennettuja kamerahavaintoja.";return}
+  await loadLibrary("https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js",()=>!!window.XLSX);
+  const wb=cameraWorkbook(observations,window.XLSX);
+  window.XLSX.writeFile(wb,exportName("kamerat","xlsx"),{compression:true});
+  $("cameraExportStatus").textContent="Excel-vienti käynnistetty: "+observations.length+" riviä.";
+ }catch(e){$("cameraExportStatus").textContent="Excel-vienti epäonnistui: "+e.message}
+}
+async function csvDownload(){await restoreObservations();if(!observations.length)return;const cols=["havaittu_aika_iso","kamera","esiasento","kuvan_aikaleima_iso","henkiloautot","kuorma_autot","bussit","moottoripyorat","yhteensa","luottamus_keskiarvo","luottamus_minimi","luottamus_maksimi","kuva_url"];const q=x=>'"'+String(x??"").replaceAll('"','""')+'"';const rows=[cols.join(";"),...observations.map(o=>cols.map(k=>q(o[k])).join(";"))];const blob=new Blob(["\ufeff"+rows.join("\r\n")],{type:"text/csv;charset=utf-8"});const url=URL.createObjectURL(blob),link=document.createElement("a");link.href=url;link.download=exportName("kamerat","csv");link.click();setTimeout(()=>URL.revokeObjectURL(url),2000)}
 async function record(o){observations.push(o);$("logcount").textContent=observations.length+" havaintoa";const d=await dbReady;if(d){try{d.transaction("observations","readwrite").objectStore("observations").add(o)}catch(e){console.warn("Tallennus epäonnistui",e)}}}
 async function restoreObservations(){const d=await dbReady;if(!d)return;await new Promise(resolve=>{const req=d.transaction("observations","readonly").objectStore("observations").getAll();req.onsuccess=()=>{observations.splice(0,observations.length,...req.result);$("logcount").textContent=observations.length+" havaintoa";resolve()};req.onerror=()=>resolve()})}
 async function clearObservations(){observations.length=0;lastSeen.clear();$("logcount").textContent="0 havaintoa";const d=await dbReady;if(d)d.transaction("observations","readwrite").objectStore("observations").clear()}
-function render(){const area=$("area").value,items=stations.filter(s=>area==="all"||matchArea(s)===area);const root=$("cards");root.replaceChildren();for(const s of items){for(const p of displayPresets(s)){const section=document.createElement("section");section.className="card";const title=document.createElement("h3");title.textContent=cameraTitle(s,p);const info=document.createElement("p");info.className="muted";info.textContent="Kameran esiasento: "+p.id+" · "+(p.presentationName||"suuntaa ei ilmoitettu");const canvas=document.createElement("canvas");canvas.width=640;canvas.height=360;canvas.dataset.url=imgUrl(p)||"";canvas.dataset.camera=s.properties?.name||s.id;canvas.dataset.preset=p.id;canvas.dataset.imageTime=p.lastUpdated||p.measuredTime||p.timestamp||"";const result=document.createElement("p");result.className="muted";result.textContent="Kuvaa ladataan…";const link=document.createElement("a");link.textContent="Avaa alkuperäinen kuva";link.href=canvas.dataset.url;link.target="_blank";link.rel="noopener noreferrer";section.append(title,info,canvas,result,link);root.append(section);draw(canvas,result)}}if(!root.children.length)root.textContent="Valitulta alueelta ei löytynyt keruussa olevaa kameraa. Tarkista kameraluettelo Fintrafficista."}
+function render(){const area=$("area").value,items=stations.filter(s=>area==="all"||matchArea(s)===area);const root=$("cards");root.replaceChildren();for(const s of items){for(const p of displayPresets(s)){const section=document.createElement("section");section.className="card";const title=document.createElement("h3");stationLabel(title,cameraTitle(s,p),stationMapUrl(s));const info=document.createElement("p");info.className="muted";info.textContent="Kameran esiasento: "+p.id+" · "+(p.presentationName||"suuntaa ei ilmoitettu");const canvas=document.createElement("canvas");canvas.width=640;canvas.height=360;canvas.dataset.url=imgUrl(p)||"";canvas.dataset.camera=s.properties?.name||s.id;canvas.dataset.preset=p.id;canvas.dataset.imageTime=p.lastUpdated||p.measuredTime||p.timestamp||"";const result=document.createElement("p");result.className="muted";result.textContent="Kuvaa ladataan…";const link=document.createElement("a");link.textContent="Avaa alkuperäinen kuva";link.href=canvas.dataset.url;link.target="_blank";link.rel="noopener noreferrer";section.append(title,info,canvas,result,link);root.append(section);draw(canvas,result)}}if(!root.children.length)root.textContent="Valitulta alueelta ei löytynyt keruussa olevaa kameraa. Tarkista kameraluettelo Fintrafficista."}
 const libraryLoads=new Map();
 function loadLibrary(src,ready){
  if(ready())return Promise.resolve();
@@ -121,7 +154,7 @@ function lamRow(s,d,observed){
  const measured=times.sort().at(-1)||isoTime(d?.dataUpdatedTime||d?.measuredTime);
  // One sample per station and UTC observation minute; the source timestamp is kept separately.
  const key=id+"|"+observed.slice(0,16);
- return {key,observed,measured,id,name,metrics};
+ return {key,observed,measured,id,name,metrics,mapUrl:stationMapUrl(s)};
 }
 function lamArray(row){return [row.observed,row.measured,row.id,row.name,...row.metrics]}
 function lamFormat(n){return n===null?"—":n.toLocaleString("fi-FI",{maximumFractionDigits:1})}
@@ -164,7 +197,7 @@ async function lamDownload(){
   const rows=await lamRead();if(!rows.length){$("lamExportStatus").textContent="Ei tallennettuja mittauksia.";return}
   await loadLibrary("https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js",()=>!!window.XLSX);
   const wb=lamWorkbook(rows,window.XLSX);
-  window.XLSX.writeFile(wb,"VT3-LAM-"+new Date().toISOString().replaceAll(":","-")+".xlsx",{compression:true});
+  window.XLSX.writeFile(wb,exportName("lam","xlsx"),{compression:true});
   $("lamExportStatus").textContent="Excel-vienti käynnistetty: "+rows.length+" riviä.";
  }catch(e){$("lamExportStatus").textContent="Excel-vienti epäonnistui: "+e.message}
 }
@@ -173,7 +206,7 @@ function renderLamTable(rows){
  for(const row of rows){
   const tr=document.createElement("tr");
   const cells=[row.name,...row.metrics.map(lamFormat)];
-  cells.forEach((value,i)=>{const td=document.createElement(i===0?"th":"td");if(i===0)td.scope="row";td.textContent=value;tr.append(td)});
+  cells.forEach((value,i)=>{const td=document.createElement(i===0?"th":"td");if(i===0){td.scope="row";stationLabel(td,value,row.mapUrl)}else td.textContent=value;tr.append(td)});
   body.append(tr);
  }
 }
@@ -205,8 +238,8 @@ async function refreshCameras(){
  finally{loading=false}
 }
 function refresh(){void refreshCameras();void loadTms()}
-$("lamDownload").addEventListener("click",lamDownload);setInterval(()=>{if($("lamAutoDownload").checked&&document.visibilityState==="visible")lamDownload()},600000);
-$("download").addEventListener("click",csvDownload);$("clear").addEventListener("click",clearObservations);$("refresh").addEventListener("click",refresh);$("area").addEventListener("change",render);$("detect").addEventListener("change",render);void restoreObservations().catch(console.warn);refresh();setInterval(refreshCameras,60000);setInterval(loadTms,60000);$("lamRefresh").addEventListener("click",loadTms);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")void loadTms()});setInterval(()=>{if($("autoDownload").checked&&observations.length&&document.visibilityState==="visible")csvDownload()},600000);
+$("lamDownload").addEventListener("click",lamDownload);setInterval(()=>{if($("lamAutoDownload").checked&&document.visibilityState==="visible")lamDownload()},AUTO_EXPORT_MS);
+$("download").addEventListener("click",csvDownload);$("cameraDownload").addEventListener("click",cameraDownload);$("clear").addEventListener("click",clearObservations);$("refresh").addEventListener("click",refresh);$("area").addEventListener("change",render);$("detect").addEventListener("change",render);void restoreObservations().catch(console.warn);refresh();setInterval(refreshCameras,60000);setInterval(loadTms,60000);$("lamRefresh").addEventListener("click",loadTms);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")void loadTms()});setInterval(()=>{if($("autoDownload").checked&&observations.length&&document.visibilityState==="visible")cameraDownload()},AUTO_EXPORT_MS);
 
 // PWA: asennuskehotus ja sovelluksen staattisen kuoren offline-välimuisti.
 let installPrompt=null;
