@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="fi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102235"><link rel="manifest" href="./manifest.webmanifest"><link rel="icon" type="image/svg+xml" href="./icon.svg"><title>Traffic Monitor – VT3</title>
+<style>
+:root{font-family:system-ui,sans-serif;color-scheme:dark;background:#0d1723;color:#eef4fb}body{max-width:1050px;margin:auto;padding:16px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:1.5rem}button,select{background:#24415b;color:white;border:1px solid #52718b;border-radius:8px;padding:10px;cursor:pointer}button:disabled{opacity:.5}.muted,small{color:#b5c6d7}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;margin:18px 0}.card{background:#17293b;border:1px solid #30465b;border-radius:12px;padding:12px}canvas{width:100%;height:auto;border-radius:6px;background:#08101a}a{color:#a7d6ff}.status{padding:10px;background:#21354a;border-radius:8px}label{display:inline-flex;align-items:center;gap:5px;margin:6px}footer{font-size:.85rem;margin-top:24px}
+</style></head><body>
+<header><div><h1>Liikennekamerat · VT3</h1><small>ChatGPT · GPT-6 · 2.12.2026</small></div><div><button id="install" hidden>Asenna sovellus</button> <button id="refresh">Päivitä</button></div></header>
+<p class="muted">Hyvinkää → Klaukkala → Keimola → Pirkkola · Fintraffic / Digitraffic</p>
+<p id="status" class="status" role="status">Ladataan kameraluetteloa…</p>
+<label><input id="detect" type="checkbox" checked> Tunnista ajoneuvot selaimessa (COCO-SSD)</label>
+<label>Haku <select id="area"><option value="all">Kaikki</option><option>Hyvinkää</option><option>Klaukkala</option><option>Keimola</option><option>Pirkkola</option></select></label>
+<p><button id="download">Lataa havainnot CSV</button> <label><input id="autoDownload" type="checkbox" checked> Automaattinen CSV-lataus 10 min välein</label> <button id="clear">Tyhjennä tämän istunnon havainnot</button> <span id="logcount" class="muted">0 havaintoa</span></p><div id="cards" class="cards"></div>
+<h2>Liikenteen mittaukset</h2><p><a href="https://liikennetilanne.fintraffic.fi/" target="_blank" rel="noopener noreferrer">Fintrafficin liikennetilanne ja mittausasemat</a></p><p id="tms">Haetaan LAM-asemien tietoja…</p>
+<footer><p>Kuvat päivittyvät lähteessä noin 10 minuutin välein. LAM-tiedot noin minuutin välein. Sivun päivitysväli 60 sekuntia. Automaattinen lataus voi vaatia selaimelta luvan useille latauksille. Havainnot säilytetään paikallisesti selaimen IndexedDB-tietokannassa. CSV tallentaa yhden rivin per uusi kuva, jos kuvan lähteen aikaleima on saatavilla; muulloin kirjataan vain uuden kuva-URL:n tai kuvasisällön tunnistettavat muutokset. Lokitus toimii vain sivun ollessa auki, eikä dataa lähetetä palvelimelle. Kuvan ajoneuvoluku on hetkellinen havainto, ei ajoneuvoja tunnissa. Tunnistus voi epäonnistua hämärässä ja kamera voi osoittaa muualle kuin Helsingin suuntaan.</p>
+<p>Lähde: <a href="https://www.digitraffic.fi/tieliikenne/">Fintraffic / Digitraffic</a> (CC BY 4.0). Ei navigointiin tai turvallisuuskriittisiin päätöksiin. Jos kuva-analyysi estyy selaimen CORS-suojauksen takia, kuvat näkyvät ilman tunnistuslaatikoita.</p></footer>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.22.0/dist/tf.min.js" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd@2.2.3/dist/coco-ssd.min.js" defer></script>
+<script src="./app.js" defer></script></body></html>
