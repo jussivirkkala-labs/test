@@ -23,11 +23,17 @@ async function loadCameras(){const j=await api("/weathercam/v1/stations");const 
 function formatTmsSpeeds(values,station){
   const p=station?.properties||{};
   const isVt3=Number(p.roadAddress?.roadNumber)===3 || /^vt3(?:_|\b)/i.test(p.name||"");
-  return [1,2].map(direction=>{
-    const sensor=values.find(v=>v.name==="KESKINOPEUS_5MIN_LIUKUVA_SUUNTA"+direction);
+  function measurement(name,unit){
+    const sensor=values.find(v=>v.name===name);
     const raw=sensor?.value??sensor?.sensorValue;
     const n=typeof raw==="number"?raw:typeof raw==="string"&&raw.trim()!==""?Number(raw):NaN;
-    return (isVt3?(direction===1?"Pohjoiseen":"Etelään"):"Suunta "+direction)+": "+(Number.isFinite(n)&&n>=0?n.toLocaleString("fi-FI",{maximumFractionDigits:1})+" km/h":"ei mittaustietoa");
+    return Number.isFinite(n)&&n>=0?n.toLocaleString("fi-FI",{maximumFractionDigits:1})+" "+unit:"ei mittaustietoa";
+  }
+  return [1,2].map(direction=>{
+    const label=isVt3?(direction===1?"Pohjoiseen":"Etelään"):"Suunta "+direction;
+    const speed=measurement("KESKINOPEUS_5MIN_LIUKUVA_SUUNTA"+direction,"km/h");
+    const flow=measurement("OHITUKSET_5MIN_LIUKUVA_SUUNTA"+direction,"ajon./h");
+    return label+": keskinopeus "+speed+", liikennemäärä "+flow+" (5 min perusteella)";
   }).join(" · ");
 }
 async function loadTms(){try{const j=await api("/tms/v1/stations");const selected=(j.features||[]).filter(s=>AREAS.some(x=>String(s.properties?.name||"").toLowerCase().includes(x.toLowerCase()))).slice(0,8);if(!selected.length){$("tms").textContent="Sopivia LAM-asemia ei löytynyt nimellä. Mittausdata saatavilla Digitrafficista.";return}const data=await Promise.allSettled(selected.map(s=>api("/tms/v1/stations/"+(s.properties?.id||s.id)+"/data")));$("tms").replaceChildren();selected.forEach((s,i)=>{const line=document.createElement("p");const d=data[i].status==="fulfilled"?data[i].value:null;const values=d?.sensorValues||d?.properties?.sensorValues||[];line.textContent=(s.properties?.name||s.id)+": "+(d?formatTmsSpeeds(values,s):"Mittausdataa ei saatu: "+(data[i].reason?.message||"verkkovirhe"));$("tms").append(line)})}catch(e){$("tms").textContent="LAM-tietoja ei saatu: "+e.message}}
