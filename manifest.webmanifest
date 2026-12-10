@@ -1,17 +1,18 @@
 {
-  "name": "Oma ruokalautanen",
-  "short_name": "Ruokalautanen",
-  "start_url": "./index.html",
+  "name": "Avustukset 2027 – Data Explorer",
+  "short_name": "Avustukset 2027",
+  "id": "./",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#f4f6ef",
-  "theme_color": "#285b43",
+  "background_color": "#f1f5f9",
+  "theme_color": "#142d45",
   "icons": [
     {
-      "src": "./icon.svg",
+      "src": "icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
     }
   ]
 }
